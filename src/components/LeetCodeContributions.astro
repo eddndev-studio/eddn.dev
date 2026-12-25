@@ -15,6 +15,10 @@ interface ContributionDay {
 const { lang } = Astro.props;
 const t = useTranslations(lang);
 const USERNAME = "eddndev";
+const FALLBACK_CONTEST_RATING = 2923;
+const FALLBACK_CONTEST_BADGE = "Guardian";
+const FALLBACK_TOP_PERCENTAGE = 0.02;
+
 let totalSubmissions = 0;
 let weeks: ContributionDay[][] = [];
 
@@ -23,6 +27,9 @@ let hardSolved = 0;
 let mediumSolved = 0;
 let easySolved = 0;
 let acceptanceRate = 0;
+let contestRating = FALLBACK_CONTEST_RATING;
+let contestBadge = FALLBACK_CONTEST_BADGE;
+let contestTopPercentage = FALLBACK_TOP_PERCENTAGE;
 
 const getLevel = (count: number): 0 | 1 | 2 | 3 | 4 => {
   if (count === 0) return 0;
@@ -46,6 +53,11 @@ try {
         }
         submissionCalendar
       }
+      userContestRanking(username: $username) {
+        rating
+        topPercentage
+        badge { name }
+      }
     }
   `;
 
@@ -63,6 +75,19 @@ try {
 
   if (response.ok) {
     const json = await response.json();
+    const contest = json.data?.userContestRanking;
+    if (contest) {
+      if (typeof contest.rating === 'number' && Number.isFinite(contest.rating) && contest.rating > 0) {
+        contestRating = Math.round(contest.rating);
+      }
+      if (typeof contest.badge?.name === 'string' && contest.badge.name.trim()) {
+        contestBadge = contest.badge.name.trim();
+      }
+      if (typeof contest.topPercentage === 'number' && Number.isFinite(contest.topPercentage) && contest.topPercentage > 0) {
+        contestTopPercentage = contest.topPercentage;
+      }
+    }
+
     const user = json.data?.matchedUser;
     if (user) {
        // Extract stats from GraphQL response
@@ -169,6 +194,8 @@ const getServerColor = (level: number) => {
     default: return 'bg-canvas-soft';
   }
 };
+const formattedContestRating = contestRating.toLocaleString('en-US');
+const contestMeta = `${contestBadge} / top ${contestTopPercentage}%`;
 ---
 
 <section class="w-full border-t border-hairline py-14 sm:py-16">
@@ -194,8 +221,8 @@ const getServerColor = (level: number) => {
     <div data-proof-row class="mb-12 grid grid-cols-2 border-b border-t border-hairline sm:grid-cols-5">
       <div class="col-span-2 py-5 sm:col-span-1 sm:pr-5">
         <span class="block font-mono text-[11px] uppercase tracking-[0.16em] text-mute">{t('leetcode.contest_rating')}</span>
-        <strong class="mt-2 block font-mono text-3xl font-normal tracking-[-0.05em] text-ink">2,887</strong>
-        <span class="mt-1 block text-xs text-body">Guardian / top 0.02%</span>
+        <strong class="mt-2 block font-mono text-3xl font-normal tracking-[-0.05em] text-ink">{formattedContestRating}</strong>
+        <span class="mt-1 block text-xs text-body">{contestMeta}</span>
       </div>
       <div class="border-l border-hairline px-4 py-5 sm:px-5">
         <span class="block font-mono text-[11px] uppercase tracking-[0.16em] text-emerald-700 dark:text-emerald-300">{t('difficulty.easy')}</span>
